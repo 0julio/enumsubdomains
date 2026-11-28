@@ -1,33 +1,33 @@
 # enum_subdomains.sh
 
-Script en Bash para **enumerar subdominios de forma pasiva** y comprobar cuáles responden por HTTP/HTTPS. Combina varias fuentes, elimina duplicados y genera dos listas listas para usar en otras herramientas.
+A Bash script for **passive subdomain enumeration** that also checks which subdomains respond over HTTP/HTTPS. It combines several sources, removes duplicates, and produces two clean lists ready to feed into other tools.
 
-## Características
+## Features
 
-- Enumeración pasiva usando tres fuentes:
+- Passive enumeration from three sources:
   - [`assetfinder`](https://github.com/tomnomnom/assetfinder)
-  - [`subfinder`](https://github.com/projectdiscovery/subfinder) (o `subdomainfinder` si existe en el PATH)
-  - [crt.sh](https://crt.sh) (Certificate Transparency logs, vía `curl`)
-- Normalización de resultados: minúsculas, sin comodines (`*.`), sin espacios y filtrado estricto al dominio objetivo.
-- Eliminación de duplicados.
-- Comprobación de hosts activos con [`httpx`](https://github.com/projectdiscovery/httpx), con *fallback* a `curl` (paralelizado con 40 procesos) si `httpx` no está instalado.
-- Tolerante a herramientas ausentes: continúa con las fuentes disponibles.
-- Limpieza automática de archivos temporales y manejo de `Ctrl+C`.
+  - [`subfinder`](https://github.com/projectdiscovery/subfinder) (or `subdomainfinder` if present in `PATH`)
+  - [crt.sh](https://crt.sh) (Certificate Transparency logs, via `curl`)
+- Output normalization: lowercase, wildcard prefixes (`*.`) stripped, whitespace trimmed, and results strictly filtered to the target domain.
+- Duplicate removal.
+- Live host detection with [`httpx`](https://github.com/projectdiscovery/httpx), falling back to `curl` (40 parallel jobs) if `httpx` is not installed.
+- Tolerant of missing tools: continues with whichever sources are available.
+- Automatic cleanup of temporary files and graceful `Ctrl+C` handling.
 
-## Requisitos
+## Requirements
 
-| Herramienta | Obligatoria | Notas |
+| Tool | Required | Notes |
 |---|---|---|
-| `bash` | Sí | Usa `set -euo pipefail` |
-| `curl` | Sí | Necesaria para crt.sh y para el *fallback* de comprobación |
-| `grep` con soporte `-P` (GNU grep) | Sí | Usado para parsear crt.sh. En macOS instala `ggrep` o `grep` de GNU |
-| `assetfinder` | No | Fuente opcional |
-| `subfinder` / `subdomainfinder` | No | Fuente opcional |
-| `httpx` | No | Si no está, se usa `curl` |
+| `bash` | Yes | Uses `set -euo pipefail` |
+| `curl` | Yes | Needed for crt.sh and for the live-check fallback |
+| GNU `grep` (with `-P` support) | Yes | Used to parse crt.sh output. On macOS, install GNU grep (`ggrep`) |
+| `assetfinder` | No | Optional source |
+| `subfinder` / `subdomainfinder` | No | Optional source |
+| `httpx` | No | If missing, `curl` is used instead |
 
-> Se necesita al menos una fuente para obtener resultados; crt.sh siempre se consulta.
+> crt.sh is always queried, so the script works even without any of the optional tools.
 
-### Instalación de dependencias opcionales
+### Installing the optional tools
 
 ```bash
 go install github.com/tomnomnom/assetfinder@latest
@@ -35,38 +35,38 @@ go install -v github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest
 go install -v github.com/projectdiscovery/httpx/cmd/httpx@latest
 ```
 
-Asegúrate de que `$(go env GOPATH)/bin` esté en tu `PATH`.
+Make sure `$(go env GOPATH)/bin` is in your `PATH`.
 
-## Instalación
+## Installation
 
 ```bash
-git clone <URL_DEL_REPOSITORIO>
-cd <carpeta>
+git clone <REPOSITORY_URL>
+cd <folder>
 chmod +x enum_subdomains.sh
 ```
 
-## Uso
+## Usage
 
 ```bash
-./enum_subdomains.sh <dominio>
+./enum_subdomains.sh <domain>
 ```
 
-Ejemplo:
+Example:
 
 ```bash
 ./enum_subdomains.sh example.com
 ```
 
-## Salida
+## Output
 
-Los archivos se generan en el directorio desde el que se ejecuta el script:
+Files are written to the directory you run the script from:
 
-| Archivo | Contenido |
+| File | Contents |
 |---|---|
-| `subdomains.txt` | Todos los subdominios únicos encontrados |
-| `alive_subdomains.txt` | Subdominios que responden por HTTP/HTTPS |
+| `subdomains.txt` | All unique subdomains found |
+| `alive_subdomains.txt` | Subdomains responding over HTTP/HTTPS |
 
-Ejemplo de salida en consola:
+Sample console output:
 
 ```
 [*] Running assetfinder for: example.com
@@ -80,28 +80,28 @@ Ejemplo de salida en consola:
 ✅ Enumeration complete.
 ```
 
-## Cómo funciona
+## How it works
 
-1. Valida que se pase exactamente un argumento (el dominio).
-2. Comprueba qué herramientas están disponibles.
-3. Ejecuta cada fuente y guarda su resultado en un directorio temporal.
-4. Une los resultados, los normaliza y filtra solo los que terminan en `.<dominio>`.
-5. Guarda la lista final en `subdomains.txt`.
-6. Verifica cuáles están activos (`httpx` o `curl`) y los guarda en `alive_subdomains.txt`.
-7. Borra los archivos temporales.
+1. Validates that exactly one argument (the domain) was provided.
+2. Detects which tools are available.
+3. Runs each source and stores its output in a temporary directory.
+4. Merges the results, normalizes them, and keeps only entries ending in `.<domain>`.
+5. Saves the final list to `subdomains.txt`.
+6. Checks which hosts are alive (`httpx` or `curl`) and saves them to `alive_subdomains.txt`.
+7. Removes temporary files.
 
-## Limitaciones y notas
+## Limitations and notes
 
-- El análisis de crt.sh depende del formato HTML de la página; si cambia, puede dejar de extraer resultados.
-- crt.sh puede ser lento o devolver errores/límites de tasa; en ese caso el script continúa con las otras fuentes.
-- El *fallback* con `curl` solo comprueba que el host responda a una petición `HEAD`; es menos completo que `httpx`.
-- El dominio raíz (`example.com`) no se incluye, solo sus subdominios.
-- Las comprobaciones de hosts activos envían tráfico directo a los objetivos (no es 100 % pasivo).
+- crt.sh parsing relies on the page's HTML format; if it changes, extraction may stop working.
+- crt.sh can be slow or rate-limited; in that case the script continues with the other sources.
+- The `curl` fallback only checks that the host answers a `HEAD` request, so it is less thorough than `httpx`.
+- The root domain itself (`example.com`) is not included, only its subdomains.
+- The live-host check sends traffic directly to the targets, so that stage is not fully passive.
 
-## Aviso legal
+## Legal disclaimer
 
-Úsalo únicamente sobre dominios que sean de tu propiedad o para los que tengas **autorización expresa** (por ejemplo, programas de *bug bounty* o auditorías contratadas). El autor no se hace responsable del uso indebido de esta herramienta.
+Use this tool only on domains you own or have **explicit authorization** to test (e.g., bug bounty programs or contracted audits). The author is not responsible for misuse.
 
-## Licencia
+## License
 
-Añade aquí la licencia de tu elección (por ejemplo, MIT).
+Add the license of your choice here (e.g., MIT).
